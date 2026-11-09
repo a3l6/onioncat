@@ -91,8 +91,15 @@ Subcommand flags must come **before** positional args.
 | `FileService` | struct | `{Dir string; Mode FileServeMode}`, an SFTP root confined via `os.Root`. |
 | `FileServeMode` | enum | `FileServeRO`, `FileServeRW`, `FileServeWO` (flat drop box), `FileServeWOPlus` (recursive drop box). |
 | `PingResult` | struct | `{Latency time.Duration}` from `Client.Ping`. |
-| `ConnPacketConn` | interface | A UDP flow: `net.Conn` plus `net.PacketConn`. |
-| `DERPMapCache` | interface | Pluggable DERP map cache. |
+| `DERPMapURL` | `string` type | Option you can pass to `ConnInfo.Expand` (and in `FetchDERPMap`'s `opts ...any`) to fetch the DERP map from an alternate URL. |
+
+### Interfaces
+
+| Interface | Definition | Implemented by / used in | Description |
+|---|---|---|---|
+| `ConnPacketConn` | `interface { net.Conn; net.PacketConn }` | Returned by `Client.DialUDP` / `DialUDPPort`. Passed to `Server.OnUDP` / `OnUDPForward` handlers and `ProxyPacketConns`. | A connected datagram socket. `Read`/`Write` preserve UDP datagram boundaries, and the `net.PacketConn` methods are there for packet-oriented code. On an incoming server flow, `LocalAddr` is the destination endpoint and `RemoteAddr` is the source endpoint. |
+| `ContextListener` | `interface { net.Listener; AcceptContext(context.Context) (net.Conn, error) }` | Listeners returned by `Server.Listen` (type-assert to get it). | A listener whose pending accepts can be cancelled through a context without closing the listener. |
+| `DERPMapCache` | `interface {`<br>`Get(url string) (data []byte, etag string, storedAt time.Time, ok bool)`<br>`Put(url string, data []byte, etag string) error`<br>`}` | Your own implementation, set on `Server.DERPMapCache` / `Client.DERPMapCache` or passed as an option to `ConnInfo.Expand` / `FetchDERPMap`. The CLI ships an on-disk implementation. | Stores raw DERP-map JSON plus its ETag. Without one, a process-wide in-memory cache is used, so implement it to persist across processes. The fetcher sets the freshness policy: a map younger than 1h is used without any network traffic, an older one is revalidated with `If-None-Match`, and a stored map of any age is the fallback when a fetch fails. |
 
 ### `Server`
 
